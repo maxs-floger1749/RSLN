@@ -1,6 +1,7 @@
 import asyncio
 import unittest
 import sys
+import subprocess
 from unittest.mock import Mock, patch
 
 from utils.process_manager import ProcessManager
