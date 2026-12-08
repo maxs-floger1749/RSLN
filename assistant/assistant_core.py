@@ -62,8 +62,15 @@ from utils.math_engine_factory import MathEngineFactory
 from command_strategies import CommandStrategyManager
 from file_system import FileSystem
 from observer import EventObserver
-import spacy
-import torch
+try:
+    import spacy
+except ImportError:
+    spacy = None
+
+try:
+    import torch
+except ImportError:
+    torch = None
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -85,9 +92,7 @@ class Assistant:
         self.question_queue = deque(maxlen=max_questions)
         self._shutdown_flag = False
         self.encoding = encoding if encoding else locale.getpreferredencoding()
-        self._event_loop = asyncio.get_event_loop()
         self._signal_handler_task = None
-        self._lock = asyncio.Lock()
         self.yandex_api_key = yandex_api_key if yandex_api_key else os.getenv('YANDEX_API_KEY')
         self.wolfram_api_key = os.getenv('WOLFRAM_API_KEY')
         self.speech_timeout = speech_timeout
@@ -101,7 +106,7 @@ class Assistant:
         self.image_downloader = ImageDownloader()
         self.reminder = Reminder(profile=self.profile)
         self.note_manager = NoteManager(profile=self.profile)
-        self.file_manager = FileManager(FileSystem())
+        self.file_manager = FileManager()
         self.process_manager = ProcessManager()
         self.volume_control = VolumeControl()
         self.calendar = Calendar(profile = self.profile)
@@ -128,9 +133,18 @@ class Assistant:
         self.math_engine_factory = MathEngineFactory(self.wolfram_api_key)
         self.command_strategy_manager = CommandStrategyManager(self)
         self.observer = EventObserver()
-        self.nlp = spacy.load(self.language_utils.get_spacy_model())
+        self.nlp = None
+        if spacy is not None:
+            try:
+                if spacy is None:
+          raise RuntimeError("spaCy не установлен; смена NLP-модели недоступна.")
+      self.nlp = spacy.load(self.language_utils.get_spacy_model())
+            except (OSError, IOError) as error:
+                logging.warning("Модель spaCy не найдена; NLP-функции ограничены: %s", error)
+        else:
+            logging.warning("spaCy не установлен; NLP-функции недоступны.")
         self.math_adapter = None
-        if torch.cuda.is_available():
+        if torch is not None and torch.cuda.is_available():
             logging.info("GPU is available, using cuda for LLM.")
             self.llm.use_cuda()
         else:
@@ -163,14 +177,20 @@ class Assistant:
             except Exception as e:
                 logging.error(f'Ошибка при выводе сообщения: {e}: {traceback.format_exc()}')
         if asynchronous:
-            self._event_loop.run_in_executor(self.executor, _speak)
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                self.executor.submit(_speak)
+            else:
+                loop.run_in_executor(self.executor, _speak)
         else:
             _speak()
 
     async def _listen_async(self) -> str:
        try:
            logging.info("Начинаю слушать")
-           return await self._event_loop.run_in_executor(None, self._recognize_speech)
+           loop = asyncio.get_running_loop()
+           return await loop.run_in_executor(None, self._recognize_speech)
        except EOFError:
            logging.warning("Получен EOF. Инициирую завершение...")
            self._shutdown_flag = True
