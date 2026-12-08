@@ -45,14 +45,21 @@ class FileManager:
     async def read_file(self, filepath):
         try:
             path = self._resolve_path(filepath)
-            if not path.is_file():
-                return "Указанный путь не является обычным файлом."
-            if path.stat().st_size > self.max_read_bytes:
+            # Open the final path component without following a symlinks where
+            # the platform supports O_NOFOLLOW, then validate the opened inode.
+            # This also avoids a stat/open size-check race on the file itself.
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(path, flags)
+            with os.fdopen(descriptor, "rb") as stream:
+                metadata = os.fstat(stream.fileno())
+                if not stat.S_ISREG(metadata.st_mode):
+                    return "Указанный путь не является обычным файлом."
+                if metadata.st_size > self.max_read_bytes:
+                    return f"Файл слишком большой для чтения (лимит {self.max_read_bytes} байт)."
+                raw = stream.read(self.max_read_bytes + 1)
+            if len(raw) > self.max_read_bytes:
                 return f"Файл слишком большой для чтения (лимит {self.max_read_bytes} байт)."
-            with path.open("r", encoding="utf-8") as stream:
-                content = stream.read(self.max_read_bytes + 1)
-            if len(content.encode("utf-8")) > self.max_read_bytes:
-                return f"Файл слишком большой для чтения (лимит {self.max_read_bytes} байт)."
+            content = raw.decode("utf-8")
             return f"Содержание файла:\n{content}"
         except FileNotFoundError:
             return "Файл не найден в рабочей папке."
