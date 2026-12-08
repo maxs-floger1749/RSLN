@@ -50,7 +50,7 @@ class Calculator:
             if operation is None:
                 return "Неизвестная операция. Попробуйте ещё раз."
             number_tokens = re.findall(
-                r"(?<![\\w.])[+-]?(?:(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?|nan|inf(?:inity)?)",
+                r"(?<![\w.])[+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|nan|inf(?:inity)?)",
                 text,
                 flags=re.IGNORECASE,
             )
