@@ -21,6 +21,7 @@ class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
         args, kwargs = popen.call_args
         self.assertEqual(args[0], ["python", "-c", "print(1)"])
         self.assertFalse(kwargs["shell"])
+        self.assertTrue(kwargs["close_fds"])
         self.assertEqual(manager._processes["python"], [process])
 
     async def test_invalid_or_oversized_commands_are_rejected(self):
