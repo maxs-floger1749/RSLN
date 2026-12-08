@@ -27,7 +27,7 @@ class ProcessManager:
         if len(process_name) > 4096:
             return "Команда запуска слишком длинная."
         try:
-            arguments = shlex.split(process_name, posix=(os.name != "nt"))
+            arguments = shlex.split(process_name, posix=True)
             if not arguments or any("\x00" in item for item in arguments):
                 return "Некорректная команда запуска."
             process = subprocess.Popen(
