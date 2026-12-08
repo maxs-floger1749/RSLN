@@ -8,6 +8,8 @@ logger = logging.getLogger(__name__)
 
 class FileManager:
     def __init__(self, workspace="workspace", max_read_bytes=1024 * 1024):
+        if isinstance(max_read_bytes, bool) or not isinstance(max_read_bytes, int) or max_read_bytes < 1:
+            raise ValueError("Лимит чтения должен быть положительным целым числом.")
         self.workspace = Path(workspace).resolve()
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.max_read_bytes = max_read_bytes
