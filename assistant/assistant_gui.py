@@ -1,6 +1,5 @@
 import tkinter as tk
 from tkinter import scrolledtext, messagebox, simpledialog, filedialog, ttk, Text
-import asyncio
 import logging
 import threading
 from facade import AssistantFacade
@@ -244,7 +243,7 @@ class AssistantGUI:
         if pattern:
            response = simpledialog.askstring("Ввод", "Введите ответ (например, 'Привет!')")
            if response:
-                asyncio.run(self.facade.add_knowledge(pattern, response))
+                self.async_loop.run(self.facade.add_knowledge(pattern, response))
                 self.update_output("Знание добавлено.")
 
     def on_view_image(self):
