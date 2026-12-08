@@ -1,4 +1,4 @@
-name: Quality checks (runtime and workspace regression)
+name: Quality checks (managed async runtime and workspace regression)
 
 on:
   push:
