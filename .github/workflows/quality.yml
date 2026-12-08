@@ -1,4 +1,4 @@
-name: Quality checks (syntax and unit tests)
+name: Quality checks (syntax, security and unit tests)
 
 on:
   push:
