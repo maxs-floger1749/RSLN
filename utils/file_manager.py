@@ -20,10 +20,11 @@ class FileManager:
             candidate = self.workspace / candidate
         resolved = candidate.resolve(strict=False)
         try:
-            if os.path.commonpath((str(self.workspace), str(resolved))) != str(self.workspace):
-                raise ValueError("Доступ разрешён только к файлам внутри папки workspace.")
+            common = os.path.commonpath((str(self.workspace), str(resolved)))
         except ValueError as exc:
             raise ValueError("Недопустимый путь к файлу.") from exc
+        if common != str(self.workspace):
+            raise ValueError("Доступ разрешён только к файлам внутри папки workspace.")
         return resolved
 
     async def create_file(self, filepath):
