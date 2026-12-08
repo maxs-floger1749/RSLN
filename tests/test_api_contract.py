@@ -13,7 +13,7 @@ class WebApiContractTests(unittest.TestCase):
 
     def test_contract_does_not_select_or_invent_crypto(self):
         contract = (ROOT / "docs" / "API_CONTRACT.md").read_text(encoding="utf-8")
-                self.assertIn('"protocol": "unselected"', contract)
+        self.assertIn('"protocol": "unselected"', contract)
         self.assertIn("reviewed E2EE library/protocol", contract)
         self.assertIn("never receive plaintext", contract)
 
