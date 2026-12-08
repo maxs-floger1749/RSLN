@@ -1,4 +1,4 @@
-name: Quality checks (runtime, workspace security and unit tests)
+name: Quality checks (runtime and workspace regression)
 
 on:
   push:
