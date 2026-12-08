@@ -19,6 +19,11 @@ class ProtocolContractTests(unittest.TestCase):
         self.assertIn("base64url", source)
         self.assertIn("canonical unpadded base64url", source)
         self.assertIn("ciphertextBytes > MAX_CIPHERTEXT_BYTES", source)
+        self.assertIn("context.conversationId", source)
+        self.assertIn("new Set(context.memberDeviceIds)", source)
+        self.assertIn("expiresAt must be later than createdAt", source)
+        self.assertIn("date.getUTCDate() === parts[2]", source)
+
 
     def test_validator_does_not_claim_to_provide_encryption(self):
         source = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
