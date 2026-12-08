@@ -46,7 +46,9 @@ class FileManager:
     async def read_file(self, filepath):
         try:
             path = self._resolve_path(filepath)
-            # Open the final path component without following a symlinks where
+            if path.is_dir():
+                return "Указанный путь не является обычным файлом."
+            # Open the final path component without following symlinks where
             # the platform supports O_NOFOLLOW, then validate the opened inode.
             # This also avoids a stat/open size-check race on the file itself.
             flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -64,6 +66,8 @@ class FileManager:
             return f"Содержание файла:\n{content}"
         except FileNotFoundError:
             return "Файл не найден в рабочей папке."
+        except IsADirectoryError:
+            return "Указанный путь не является обычным файлом."
         except (OSError, UnicodeError, ValueError) as exc:
             logger.warning("Не удалось прочитать файл: %s", exc)
             return f"Ошибка при чтении файла: {exc}"
