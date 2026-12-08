@@ -17,6 +17,8 @@ class ProtocolContractTests(unittest.TestCase):
         self.assertIn("memberDeviceIds", source)
         self.assertIn("MAX_CIPHERTEXT_BYTES = 65536", source)
         self.assertIn("base64url", source)
+        self.assertIn("canonical unpadded base64url", source)
+        self.assertIn("ciphertextBytes > MAX_CIPHERTEXT_BYTES", source)
 
     def test_validator_does_not_claim_to_provide_encryption(self):
         source = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
