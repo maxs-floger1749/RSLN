@@ -1,46 +1,38 @@
+"""Profile-aware note storage with atomic JSON persistence."""
 import logging
-import json
-import os
+from utils.json_storage import read_json_list, write_json_atomic
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 class NoteManager:
     def __init__(self, profile, notes_file="config/notes_data.json"):
         self.profile = profile
-        self.notes_file = f"config/profiles/{profile}/notes_data.json" if profile != "default" else notes_file
+        self.notes_file = (
+            f"config/profiles/{profile}/notes_data.json"
+            if profile != "default" else notes_file
+        )
 
     async def create_note(self, title, text):
-       try:
-            with open(self.notes_file, "r") as notes_file:
-              notes = json.load(notes_file)
-       except (FileNotFoundError, json.JSONDecodeError):
-            notes = []
-       notes.append({"title": title, "text": text})
-       try:
-           with open(self.notes_file, "w") as notes_file:
-              json.dump(notes, notes_file, indent=4)
-       except Exception as e:
-          logging.error(f"Ошибка при создании заметки: {e}")
-          raise
+        title = str(title).strip()
+        if not title:
+            raise ValueError("Название заметки не может быть пустым.")
+        notes = read_json_list(self.notes_file)
+        notes.append({"title": title, "text": str(text)})
+        try:
+            write_json_atomic(self.notes_file, notes)
+        except Exception:
+            logging.exception("Ошибка при создании заметки.")
+            raise
 
     async def get_notes(self):
         try:
-           with open(self.notes_file, "r") as notes_file:
-              notes = json.load(notes_file)
-           return notes
-        except (FileNotFoundError, json.JSONDecodeError):
-            return []
-        except Exception as e:
-           logging.error(f"Ошибка при чтении заметок: {e}")
-           raise
+            return read_json_list(self.notes_file)
+        except Exception:
+            logging.exception("Ошибка при чтении заметок.")
+            raise
 
     async def delete_note(self, title):
-       try:
-          with open(self.notes_file, "r") as notes_file:
-                notes = json.load(notes_file)
-          notes = [note for note in notes if note['title'] != title]
-          with open(self.notes_file, "w") as notes_file:
-              json.dump(notes, notes_file, indent=4)
-       except Exception as e:
-            logging.error(f"Ошибка при удалении заметки: {e}")
-            raise
+        notes = read_json_list(self.notes_file)
+        remaining = [note for note in notes if note.get("title") != title]
+        if len(remaining) != len(notes):
+            write_json_atomic(self.notes_file, remaining)
+        return len(notes) - len(remaining)
