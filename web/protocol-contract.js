@@ -6,7 +6,17 @@
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(name + ' must be an object');
   }
   function validTimestamp(value) {
-    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(value) && Number.isFinite(Date.parse(value));
+    if (typeof value !== 'string') return false;
+    const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/.exec(value);
+    if (!match) return false;
+    const parts = match.slice(1, 7).map(Number);
+    const millis = Number((match[7] || '').padEnd(3, '0') || 0);
+    const date = new Date(0);
+    date.setUTCFullYear(parts[0], parts[1] - 1, parts[2]);
+    date.setUTCHours(parts[3], parts[4], parts[5], millis);
+    return date.getUTCFullYear() === parts[0] && date.getUTCMonth() === parts[1] - 1 &&
+      date.getUTCDate() === parts[2] && date.getUTCHours() === parts[3] &&
+      date.getUTCMinutes() === parts[4] && date.getUTCSeconds() === parts[5] && date.getUTCMilliseconds() === millis;
   }
   function validateDevice(device) {
     object(device, 'device');
