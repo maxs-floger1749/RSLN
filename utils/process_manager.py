@@ -37,7 +37,10 @@ class ProcessManager:
                 start_new_session=(os.name == "posix"),
             )
             name = self._executable_name(arguments[0])
-            self._processes.setdefault(name, []).append(process)
+            # Drop exited handles so repeated short-lived launches do not grow memory forever.
+            tracked = [item for item in self._processes.get(name, []) if item.poll() is None]
+            tracked.append(process)
+            self._processes[name] = tracked
             return f"Процесс '{name}' запущен (PID {process.pid})"
         except FileNotFoundError:
             logger.warning("Запускаемая программа не найдена.")
@@ -77,3 +80,12 @@ class ProcessManager:
         except (OSError, ProcessLookupError):
             logger.exception("Не удалось завершить отслеживаемый процесс.")
             return "Не удалось завершить процесс. Возможно, он уже остановлен или нет прав."
+
+    async def terminate_all(self):
+        """Gracefully stop every still-running child process owned by this manager."""
+        results = []
+        for name in list(self._processes):
+            active_count = sum(1 for process in self._processes[name] if process.poll() is None)
+            for _ in range(active_count):
+                results.append(await self.terminate_process(name))
+        return results
