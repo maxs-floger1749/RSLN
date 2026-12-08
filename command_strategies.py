@@ -326,7 +326,7 @@ class RunProcessStrategy(CommandStrategy):
       match = re.search(r'запустить процесс ([\w\s\d.,!?]+)', command, re.IGNORECASE)
       if match:
          process_name = match.group(1).strip()
-         response = self.assistant.process_manager.run_process(process_name)
+         response = await self.assistant.process_manager.start_process(process_name)
          self.assistant.speak(response)
          return response
       return None
@@ -335,7 +335,7 @@ class StopProcessStrategy(CommandStrategy):
       match = re.search(r'завершить процесс ([\w\s\d.,!?]+)', command, re.IGNORECASE)
       if match:
          process_name = match.group(1).strip()
-         response = self.assistant.process_manager.stop_process(process_name)
+         response = await self.assistant.process_manager.terminate_process(process_name)
          self.assistant.speak(response)
          return response
       return None
