@@ -12,6 +12,13 @@ class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ProcessManager._executable_name(r'C:\\Program Files\\Python\\PYTHON.EXE'), 'python.exe')
         self.assertEqual(ProcessManager._executable_name('/usr/bin/Python3'), 'python3')
 
+    async def test_windows_command_parser_preserves_backslashes_and_quotes(self):
+        command = r'"C:\\Program Files\\Python\\python.exe" -c "print(quoted argument)"'
+        self.assertEqual(
+            ProcessManager._split_command(command, windows=True),
+            [r'C:\\Program Files\\Python\\python.exe', '-c', 'print(quoted argument)']
+        )
+
     async def test_start_uses_argument_list_and_tracks_process(self):
         manager = ProcessManager()
         process = Mock(pid=1234)
