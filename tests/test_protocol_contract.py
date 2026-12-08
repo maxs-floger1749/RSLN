@@ -23,6 +23,9 @@ class ProtocolContractTests(unittest.TestCase):
         self.assertIn("new Set(context.memberDeviceIds)", source)
         self.assertIn("expiresAt must be later than createdAt", source)
         self.assertIn("date.getUTCDate() === parts[2]", source)
+        self.assertIn("function canonicalBase64Url(value)", source)
+        self.assertIn("alphabet.indexOf(value[value.length - 1])", source)
+        self.assertIn("context.memberDeviceIds.some", source)
 
 
     def test_validator_does_not_claim_to_provide_encryption(self):
