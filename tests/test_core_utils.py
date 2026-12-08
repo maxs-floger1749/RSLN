@@ -2,6 +2,9 @@ import asyncio
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from utils.process_manager import ProcessManager
 from pathlib import Path
 
 from utils.calculator import Calculator
@@ -51,6 +54,23 @@ class JsonManagerTests(unittest.IsolatedAsyncioTestCase):
             reminder = Reminder("default", str(Path(directory) / "reminders.json"))
             with self.assertRaises(ValueError):
                 await reminder.set_reminder("", "tomorrow")
+
+
+class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_process_termination_rejects_shell_metacharacters(self):
+        manager = ProcessManager()
+        with patch("utils.process_manager.subprocess.run") as run:
+            result = await manager.terminate_process("python; touch /tmp/pwned")
+            self.assertIn("Некорректное имя", result)
+            run.assert_not_called()
+
+    async def test_process_launch_uses_shell_false(self):
+        manager = ProcessManager()
+        with patch("utils.process_manager.subprocess.Popen") as popen:
+            result = await manager.start_process("example-program --version")
+            self.assertIn("запущен", result)
+            popen.assert_called_once()
+            self.assertFalse(popen.call_args.kwargs["shell"])
 
 
 if __name__ == "__main__":
