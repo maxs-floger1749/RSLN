@@ -1,0 +1,43 @@
+(function (root) {
+  'use strict';
+  const MAX_CIPHERTEXT_BYTES = 65536;
+  const ID = /^[A-Za-z0-9_-]{8,128}$/;
+  function object(value, name) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(name + ' must be an object');
+  }
+  function validTimestamp(value) {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(value) && Number.isFinite(Date.parse(value));
+  }
+  function validateDevice(device) {
+    object(device, 'device');
+    if (!ID.test(device.id || '') || !ID.test(device.accountId || '')) throw new TypeError('Device and account IDs must be opaque identifiers');
+    if (!validTimestamp(device.createdAt)) throw new TypeError('Device createdAt must be UTC RFC 3339');
+    if (device.revokedAt !== null && !validTimestamp(device.revokedAt)) throw new TypeError('revokedAt must be null or UTC RFC 3339');
+    if (typeof device.label !== 'string' || !device.label.trim() || device.label.length > 80) throw new TypeError('Device label is invalid');
+    return Object.freeze({ ...device });
+  }
+  function validateEnvelope(envelope, context) {
+    object(envelope, 'envelope'); object(context, 'context');
+    if (!ID.test(envelope.id || '') || !ID.test(envelope.conversationId || '') || !ID.test(envelope.senderDeviceId || '')) throw new TypeError('Envelope identifiers are invalid');
+    if (envelope.senderDeviceId !== context.authenticatedDeviceId) throw new TypeError('Sender device does not match authenticated session');
+    if (!Array.isArray(context.memberDeviceIds) || !context.memberDeviceIds.includes(envelope.senderDeviceId)) throw new TypeError('Sender device is not an active conversation member');
+    if (typeof envelope.protocol !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(envelope.protocol)) throw new TypeError('Protocol identifier is invalid');
+    if (!Number.isSafeInteger(envelope.protocolVersion) || envelope.protocolVersion < 1) throw new TypeError('Protocol version is invalid');
+    if (typeof envelope.ciphertext !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope.ciphertext)) throw new TypeError('Ciphertext must be base64url');
+    if (envelope.ciphertext.length > Math.ceil(MAX_CIPHERTEXT_BYTES * 4 / 3)) throw new TypeError('Ciphertext exceeds transport limit');
+    if (!validTimestamp(envelope.createdAt)) throw new TypeError('createdAt must be UTC RFC 3339');
+    if (envelope.expiresAt !== null && !validTimestamp(envelope.expiresAt)) throw new TypeError('expiresAt must be null or UTC RFC 3339');
+    return Object.freeze({ ...envelope });
+  }
+  function validateConversation(conversation, accountDeviceIds) {
+    object(conversation, 'conversation');
+    if (!ID.test(conversation.id || '') || !['direct', 'group'].includes(conversation.kind)) throw new TypeError('Conversation identity or kind is invalid');
+    if (!validTimestamp(conversation.createdAt)) throw new TypeError('Conversation createdAt must be UTC RFC 3339');
+    if (!Array.isArray(conversation.memberDeviceIds) || conversation.memberDeviceIds.length < 2 || conversation.memberDeviceIds.length > 256) throw new TypeError('Conversation membership count is invalid');
+    if (new Set(conversation.memberDeviceIds).size !== conversation.memberDeviceIds.length || conversation.memberDeviceIds.some(id => !ID.test(id))) throw new TypeError('Conversation member device IDs are invalid or duplicated');
+    if (Array.isArray(accountDeviceIds) && conversation.memberDeviceIds.some(id => !accountDeviceIds.includes(id)) && conversation.kind === 'direct') throw new TypeError('Direct conversation contains an unknown device');
+    return Object.freeze({ ...conversation, memberDeviceIds: [...conversation.memberDeviceIds] });
+  }
+  root.RSLNProtocolContract = Object.freeze({ validateDevice, validateEnvelope, validateConversation, MAX_CIPHERTEXT_BYTES });
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.RSLNProtocolContract;
+})(typeof window !== 'undefined' ? window : globalThis);
