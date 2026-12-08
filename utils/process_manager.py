@@ -33,7 +33,7 @@ class ProcessManager:
             process = subprocess.Popen(
                 arguments,
                 shell=False,
-                close_fds=(os.name != "nt"),
+                close_fds=True,
                 start_new_session=(os.name == "posix"),
             )
             name = self._executable_name(arguments[0])
