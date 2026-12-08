@@ -531,29 +531,3 @@ class CommandStrategyManager:
            if key in command.lower():
                return self.strategies[key]
        return None
-62. observer.py
-
-import logging
-
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-
-class EventObserver:
-    def __init__(self):
-        self._subscribers = {}
-    def subscribe(self, event_type, callback):
-        if event_type not in self._subscribers:
-           self._subscribers[event_type] = []
-        self._subscribers[event_type].append(callback)
-    def unsubscribe(self, event_type, callback):
-        if event_type in self._subscribers:
-           try:
-             self._subscribers[event_type].remove(callback)
-           except ValueError:
-             logging.warning(f"Подписчик не найден: {callback}")
-    async def notify(self, event_type, event_data):
-        if event_type in self._subscribers:
-            for callback in self._subscribers[event_type]:
-               try:
-                  await callback(event_data)
-               except Exception as e:
-                  logging.error(f"Ошибка при вызове подписчика: {e}")
