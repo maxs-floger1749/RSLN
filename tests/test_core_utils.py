@@ -77,6 +77,30 @@ class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
 
 
 class WorkspaceBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    def test_file_manager_rejects_invalid_read_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for invalid in (0, -1, True, 1.5, "1024"):
+                with self.subTest(value=invalid):
+                    with self.assertRaises(ValueError):
+                        FileManager(str(Path(directory) / "workspace"), max_read_bytes=invalid)
+
+    async def test_file_manager_blocks_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = root / "workspace"
+            workspace.mkdir()
+            outside = root / "outside.txt"
+            outside.write_text("secret", encoding="utf-8")
+            link = workspace / "outside-link.txt"
+            try:
+                link.symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable on this platform")
+            manager = FileManager(str(workspace))
+            self.assertIn("только", await manager.read_file("outside-link.txt"))
+            self.assertIn("только", await manager.delete_file("outside-link.txt"))
+            self.assertTrue(outside.exists())
+
     async def test_file_manager_blocks_paths_outside_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory) / "workspace"
