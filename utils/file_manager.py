@@ -1,6 +1,7 @@
 """Workspace-scoped file operations; paths cannot escape the assistant workspace."""
 import logging
 import os
+import stat
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
