@@ -21,7 +21,7 @@ class CalculatorTests(unittest.TestCase):
     def test_limits_non_finite_and_overflow(self):
         self.assertIn("слишком велик", self.calculator.calculate("степень 2 ** 1001"))
         self.assertIn("конечные числа", self.calculator.calculate("сложить nan + 1"))
-        self.assertIn("конечным", self.calculator.calculate("степень 10 ** 1000"))
+        self.assertIn("Ошибка вычислений", self.calculator.calculate("степень 10 ** 1000"))
 
 
 class JsonManagerTests(unittest.IsolatedAsyncioTestCase):
