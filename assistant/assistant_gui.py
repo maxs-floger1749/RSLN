@@ -9,7 +9,9 @@ import time
 import pyperclip
 import subprocess
 import json
+import re
 from data_models import UserSettings
+from utils.json_storage import write_json_atomic
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', filename='assistant.log')
 
@@ -48,16 +50,35 @@ class AssistantGUI:
 
         self.create_menu_buttons()
     def load_settings(self):
+        path = os.path.join("config", "settings.json")
         try:
-           with open("config/settings.json", "r") as f:
-               settings_data = json.load(f)
-           return UserSettings(**settings_data)
-        except (FileNotFoundError, json.JSONDecodeError):
-           return UserSettings()
-    def save_settings(self):
-        with open("config/settings.json", "w") as f:
-           json.dump(self.user_settings.__dict__, f, indent=4)
+            with open(path, "r", encoding="utf-8") as stream:
+                data = json.load(stream)
+            if not isinstance(data, dict):
+                raise ValueError("Настройки должны быть JSON-объектом.")
+            profile = data.get("last_profile", "default")
+            if not isinstance(profile, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", profile):
+                profile = "default"
+            theme = data.get("theme", "light")
+            if theme not in ("light", "dark"):
+                theme = "light"
+            language = data.get("language", "ru")
+            if not isinstance(language, str) or not re.fullmatch(r"[A-Za-z-]{2,12}", language):
+                language = "ru"
+            return UserSettings(last_profile=profile, theme=theme, language=language)
+        except FileNotFoundError:
+            return UserSettings()
+        except (OSError, json.JSONDecodeError, TypeError, ValueError) as error:
+            logging.warning("Не удалось загрузить настройки, используются значения по умолчанию: %s", error)
+            return UserSettings()
 
+    def save_settings(self):
+        path = os.path.join("config", "settings.json")
+        try:
+            write_json_atomic(path, self.user_settings.__dict__)
+        except (OSError, TypeError, ValueError):
+            logging.exception("Не удалось безопасно сохранить настройки.")
+            self.update_output("Не удалось сохранить настройки. Проверьте права доступа и свободное место.")
     def apply_theme(self):
         theme = self.user_settings.theme
         if theme == "dark":
