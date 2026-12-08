@@ -84,6 +84,24 @@ class WorkspaceBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaises(ValueError):
                         FileManager(str(Path(directory) / "workspace"), max_read_bytes=invalid)
 
+    async def test_file_manager_enforces_utf8_byte_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory) / "workspace"
+            manager = FileManager(str(workspace), max_read_bytes=4)
+            exact = workspace / "exact.txt"
+            exact.write_text("éé", encoding="utf-8")
+            oversized = workspace / "oversized.txt"
+            oversized.write_text("ééa", encoding="utf-8")
+            self.assertIn("éé", await manager.read_file("exact.txt"))
+            self.assertIn("слишком большой", await manager.read_file("oversized.txt"))
+
+    async def test_file_manager_rejects_directories_as_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory) / "workspace"
+            manager = FileManager(str(workspace))
+            (workspace / "folder").mkdir()
+            self.assertIn("обычным файлом", await manager.read_file("folder"))
+
     async def test_file_manager_blocks_symlink_escape(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
