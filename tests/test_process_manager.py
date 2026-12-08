@@ -8,6 +8,10 @@ from utils.process_manager import ProcessManager
 
 
 class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_executable_name_handles_windows_paths_and_case(self):
+        self.assertEqual(ProcessManager._executable_name(r'C:\\Program Files\\Python\\PYTHON.EXE'), 'python.exe')
+        self.assertEqual(ProcessManager._executable_name('/usr/bin/Python3'), 'python3')
+
     async def test_start_uses_argument_list_and_tracks_process(self):
         manager = ProcessManager()
         process = Mock(pid=1234)
