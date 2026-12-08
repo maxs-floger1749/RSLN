@@ -21,13 +21,26 @@ class ProcessManager:
     def _executable_name(command):
         return ntpath.basename(os.path.basename(command)).casefold()
 
+    @staticmethod
+    def _split_command(command, windows=None):
+        """Split a command line while preserving backslashes in Windows paths."""
+        if windows is None:
+            windows = os.name == "nt"
+        lexer = shlex.shlex(command, posix=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        if windows:
+            # Backslashes are path separators on Windows, not shell escape characters.
+            lexer.escape = ""
+        return list(lexer)
+
     async def start_process(self, process_name):
         if not isinstance(process_name, str) or not process_name.strip():
             return "Укажите имя программы."
         if len(process_name) > 4096:
             return "Команда запуска слишком длинная."
         try:
-            arguments = shlex.split(process_name, posix=True)
+            arguments = self._split_command(process_name)
             if not arguments or any("\x00" in item for item in arguments):
                 return "Некорректная команда запуска."
             process = subprocess.Popen(
