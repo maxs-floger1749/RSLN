@@ -3,10 +3,12 @@ import asyncio
 import logging
 import ntpath
 import os
+import re
 import shlex
 import subprocess
 
 logger = logging.getLogger(__name__)
+_PROCESS_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 
 
 class ProcessManager:
@@ -26,7 +28,7 @@ class ProcessManager:
             return "Команда запуска слишком длинная."
         try:
             arguments = shlex.split(process_name, posix=(os.name != "nt"))
-            if not arguments or any("\\x00" in item for item in arguments):
+            if not arguments or any("\x00" in item for item in arguments):
                 return "Некорректная команда запуска."
             process = subprocess.Popen(
                 arguments,
@@ -40,16 +42,18 @@ class ProcessManager:
         except FileNotFoundError:
             logger.warning("Запускаемая программа не найдена.")
             return "Программа не найдена."
-        except (ValueError, OSError):
+        except ValueError:
+            return "Некорректная команда запуска."
+        except OSError:
             logger.exception("Не удалось запустить процесс.")
             return "Не удалось запустить процесс. Проверьте команду и права доступа."
 
     async def terminate_process(self, process_name):
         if not isinstance(process_name, str) or not process_name.strip():
             return "Некорректное имя процесса."
+        if not _PROCESS_NAME.fullmatch(process_name.strip()):
+            return "Некорректное имя процесса. Разрешены буквы, цифры, точка, дефис и подчёркивание."
         name = self._executable_name(process_name.strip())
-        if not name or len(name) > 128:
-            return "Некорректное имя процесса."
 
         active = [
             process for process in self._processes.get(name, [])
