@@ -63,6 +63,31 @@ class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
         process.kill.assert_called_once_with()
         self.assertEqual(process.wait.call_count, 2)
 
+    async def test_start_prunes_exited_process_handles(self):
+        manager = ProcessManager()
+        exited = Mock(pid=100)
+        exited.poll.return_value = 0
+        active = Mock(pid=101)
+        active.poll.return_value = None
+        manager._processes["python"] = [exited]
+        with patch("utils.process_manager.subprocess.Popen", return_value=active):
+            await manager.start_process("python -c pass")
+        self.assertEqual(manager._processes["python"], [active])
+
+    async def test_terminate_all_stops_every_owned_child(self):
+        manager = ProcessManager()
+        first = Mock(pid=201)
+        second = Mock(pid=202)
+        for process in (first, second):
+            process.poll.return_value = None
+            process.wait.return_value = 0
+        manager._processes["python"] = [first, second]
+        results = await manager.terminate_all()
+        self.assertEqual(len(results), 2)
+        first.terminate.assert_called_once_with()
+        second.terminate.assert_called_once_with()
+        self.assertEqual(manager._processes["python"], [])
+
     async def test_termination_never_targets_unowned_processes(self):
         manager = ProcessManager()
         with patch("utils.process_manager.subprocess.run") as run:
