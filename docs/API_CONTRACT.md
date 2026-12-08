@@ -63,3 +63,6 @@ Private keys never appear in API responses. Public identity/key material is prot
 - Specify rate limits, pagination ceilings, retention, deletion, and backup semantics.
 
 **Status:** architecture draft; no API server or cryptographic protocol is implemented by this contract.
+
+### Server-side envelope context requirements
+The envelope validator must receive a server-authorized context containing the authenticated device ID, the authorized conversation ID, and the unique active member-device ID list. The request path/body conversation ID must match that authorized conversation ID; clients must not supply or override this authorization context. Expiry, when present, must be later than creation. Timestamps must be real UTC calendar timestamps, not merely strings accepted by permissive date parsers.
