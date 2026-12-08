@@ -1,5 +1,7 @@
 import asyncio
 import unittest
+import os
+import sys
 from unittest.mock import Mock, patch
 
 from utils.process_manager import ProcessManager
@@ -24,6 +26,42 @@ class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
         with patch("utils.process_manager.subprocess.Popen") as popen:
             self.assertIn("Некорректная", await manager.start_process('python "unterminated'))
         popen.assert_not_called()
+
+    async def test_start_parses_quoted_arguments_consistently(self):
+        manager = ProcessManager()
+        process = Mock(pid=5678)
+        command = f'{sys.executable} -c "print(quoted argument)"'
+        with patch("utils.process_manager.subprocess.Popen", return_value=process) as popen:
+            await manager.start_process(command)
+        self.assertEqual(popen.call_args.args[0], [sys.executable, "-c", "print(quoted argument)"])
+
+    async def test_real_child_process_can_be_terminated(self):
+        manager = ProcessManager()
+        command = f'{sys.executable} -c "import time; time.sleep(30)"'
+        result = await manager.start_process(command)
+        self.assertIn("запущен", result)
+        process_name = manager._executable_name(sys.executable)
+        process = manager._processes[process_name][-1]
+        try:
+            result = await manager.terminate_process(process_name)
+            self.assertIn("завершён", result)
+            self.assertIsNotNone(process.poll())
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=5)
+
+    async def test_termination_force_kills_after_grace_period(self):
+        manager = ProcessManager()
+        process = Mock(pid=9876)
+        process.poll.return_value = None
+        process.wait.side_effect = [subprocess.TimeoutExpired("python", 5), 0]
+        manager._processes["python"] = [process]
+        result = await manager.terminate_process("python")
+        self.assertIn("завершён", result)
+        process.terminate.assert_called_once_with()
+        process.kill.assert_called_once_with()
+        self.assertEqual(process.wait.call_count, 2)
 
     async def test_termination_never_targets_unowned_processes(self):
         manager = ProcessManager()
