@@ -1,6 +1,7 @@
 """Conservative voice calculator for the assistant."""
 import logging
 import math
+import re
 
 
 class Calculator:
@@ -43,16 +44,21 @@ class Calculator:
 
     def calculate(self, voice):
         try:
-            tokens = str(voice).replace(",", ".").split()
-            if len(tokens) < 3:
-                return "Недостаточно данных для выполнения операции."
-            num1 = float(tokens[-2])
-            num2 = float(tokens[-1])
-            if not math.isfinite(num1) or not math.isfinite(num2):
-                return "Используйте конечные числа."
-            operation = self._get_operation([tokens[0], tokens[-3]])
+            text = str(voice).lower().replace(",", ".")
+            tokens = text.split()
+            operation = self._get_operation(tokens)
             if operation is None:
                 return "Неизвестная операция. Попробуйте ещё раз."
+            number_tokens = re.findall(
+                r"(?<![\\w.])[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?",
+                text,
+                flags=re.IGNORECASE,
+            )
+            if len(number_tokens) < 2:
+                return "Недостаточно данных для выполнения операции."
+            num1, num2 = float(number_tokens[0]), float(number_tokens[1])
+            if not math.isfinite(num1) or not math.isfinite(num2):
+                return "Используйте конечные числа."
             result = self._perform_operation(operation, num1, num2)
             return f"{num1:g} {operation} {num2:g} = {result:g}"
         except (ValueError, OverflowError, ZeroDivisionError) as exc:
