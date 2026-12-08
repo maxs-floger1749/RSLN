@@ -121,36 +121,61 @@ class AssistantGUI:
             button.pack(side=tk.LEFT, padx=5)
 
     def update_output(self, message):
-        self.output_text.config(state=tk.NORMAL)
-        self.output_text.insert(tk.END, message + "\n")
-        self.output_text.config(state=tk.DISABLED)
-        self.output_text.see(tk.END)
+        """Schedule every Tk widget update on the main GUI thread."""
+        def apply_update():
+            try:
+                self.output_text.config(state=tk.NORMAL)
+                self.output_text.insert(tk.END, str(message) + "\n")
+                self.output_text.config(state=tk.DISABLED)
+                self.output_text.see(tk.END)
+            except tk.TclError:
+                logging.debug("GUI закрыт до вывода фонового результата.")
+        try:
+            self.master.after(0, apply_update)
+        except tk.TclError:
+            logging.debug("Не удалось передать результат в закрытый GUI.")
+
     def show_message_popup(self, title, message):
-        messagebox.showinfo(title, message)
+        self.master.after(0, lambda: messagebox.showinfo(title, message))
+
     def on_send(self, event=None):
         command = self.text_input_text.get("1.0", tk.END).strip()
         if command:
-          self.text_input_text.delete("1.0", tk.END)
-          self.run_command(command)
+            self.text_input_text.delete("1.0", tk.END)
+            self.run_command(command)
+        return "break" if event is not None else None
+
     def on_record(self):
         if not self.is_recording:
             self.is_recording = True
             self.record_button.config(text="Остановить запись")
             self.text_input_text.config(state=tk.DISABLED)
-            threading.Thread(target=self.record_audio).start()
+            threading.Thread(target=self.record_audio, name="rsl-recording", daemon=True).start()
         else:
+            # listen() blocks for at most phrase_time_limit; discard its result on stop.
             self.is_recording = False
-            self.record_button.config(text="Начать запись")
-            self.text_input_text.config(state=tk.NORMAL)
+            self.record_button.config(text="Ожидание остановки…")
+            self.update_output("Остановка записи: ожидаю завершения текущего аудиофрагмента.")
 
     def record_audio(self):
         try:
             filepath = asyncio.run(self.facade.record_audio_text())
-            if filepath:
-              self.run_command(f"воспроизвести аудио {filepath}")
+            if self.is_recording and filepath:
+                self.master.after(0, self.run_command, f"воспроизвести аудио {filepath}")
         except Exception as e:
-           logging.error(f"Ошибка при записи и распознавании аудио: {e}")
-           self.update_output(f"Ошибка при записи и распознавании аудио: {e}")
+            logging.exception("Ошибка при записи и распознавании аудио")
+            self.update_output(f"Ошибка при записи и распознавании аудио: {e}")
+        finally:
+            self.is_recording = False
+            try:
+                self.master.after(0, self._finish_recording_ui)
+            except tk.TclError:
+                pass
+
+    def _finish_recording_ui(self):
+        self.record_button.config(text="Начать запись")
+        self.text_input_text.config(state=tk.NORMAL)
+
     def on_weather(self):
         city = simpledialog.askstring("Ввод", "Введите город:")
         if city:
@@ -573,18 +598,22 @@ class AssistantGUI:
             self.update_output(f"Ошибка при удалении профиля: {e}")
     def run_command(self, command):
         self.progress_bar.start()
-        threading.Thread(target=self.process_command, args=(command,)).start()
-    
+        worker = threading.Thread(target=self.process_command, args=(command,), name="rsl-command", daemon=True)
+        worker.start()
+
     def process_command(self, command):
-       try:
-           response = asyncio.run(self.facade.handle_command(command))
-           if response:
+        try:
+            response = asyncio.run(self.facade.handle_command(command))
+            if response:
                 self.update_output(response)
-       except Exception as e:
-            logging.error(f"Непредвиденная ошибка: {e}")
+        except Exception as e:
+            logging.exception("Непредвиденная ошибка при обработке команды")
             self.update_output(f"Непредвиденная ошибка: {e}")
-       finally:
-            self.progress_bar.stop()
+        finally:
+            try:
+                self.master.after(0, self.progress_bar.stop)
+            except tk.TclError:
+                pass
     def copy_text_to_clipboard(self):
         selected_text = self.output_text.selection_get()
         if selected_text:
@@ -599,6 +628,7 @@ class AssistantGUI:
 def main():
     root = tk.Tk()
     gui = AssistantGUI(root)
+    root.protocol("WM_DELETE_WINDOW", root.destroy)
     # Создаём меню
     menu_bar = tk.Menu(root)
     root.config(menu=menu_bar)
