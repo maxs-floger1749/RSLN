@@ -1,70 +1,76 @@
-import logging
-import matplotlib.pyplot as plt
-import os
-from io import BytesIO
+"""Generate local chart images using Matplotlib."""
 import base64
+import logging
+import os
+import tempfile
+from io import BytesIO
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+logger = logging.getLogger(__name__)
+
 
 class DataVisualizer:
-   def __init__(self):
-       self.image_dir = "visualizations"
-       if not os.path.exists(self.image_dir):
-           os.makedirs(self.image_dir)
-   def create_plot(self, data, data_type, labels=None):
-       try:
-           if not data:
-                return "Нет данных для построения графика."
-           if data_type == "line":
-               self.create_line_plot(data, labels)
-           elif data_type == "bar":
-               self.create_bar_plot(data, labels)
-           else:
-             return f"Тип графика '{data_type}' не поддерживается."
-           return f"График '{data_type}' успешно создан. "
-       except Exception as e:
-            logging.error(f"Ошибка при построении графика: {e}")
-            return f"Ошибка при построении графика: {e}"
+    def __init__(self, image_dir="visualizations"):
+        self.image_dir = image_dir
+        os.makedirs(self.image_dir, exist_ok=True)
 
-   def create_line_plot(self, data, labels=None):
-         try:
-             plt.figure(figsize=(10, 6))
-             if labels:
-                plt.plot(labels, data)
-             else:
-               plt.plot(data)
-             plt.xlabel("X")
-             plt.ylabel("Y")
-             plt.title("Line Plot")
-             filepath = self._save_plot()
-         except Exception as e:
-            logging.error(f"Ошибка при построении линейного графика: {e}")
+    def create_plot(self, data, data_type, labels=None):
+        if not isinstance(data, (list, tuple)) or not data:
+            return "Нет данных для построения графика."
+        if len(data) > 10000:
+            return "Слишком много точек: максимум 10000."
+        try:
+            values = [float(value) for value in data]
+            if not all(__import__("math").isfinite(value) for value in values):
+                return "Данные должны содержать только конечные числа."
+            if labels is not None and (not isinstance(labels, (list, tuple)) or len(labels) != len(values)):
+                return "Количество подписей должно совпадать с количеством значений."
+            if data_type == "line":
+                self._create_line_plot(values, labels)
+            elif data_type == "bar":
+                self._create_bar_plot(values, labels)
+            else:
+                return f"Тип графика '{data_type}' не поддерживается."
+            return "График успешно создан: " + self._save_plot()
+        except (TypeError, ValueError, OverflowError) as exc:
+            logger.warning("Некорректные данные графика: %s", exc)
+            return f"Некорректные данные: {exc}"
+        except Exception as exc:
+            logger.exception("Ошибка при построении графика.")
+            return f"Ошибка при построении графика: {exc}"
+        finally:
+            plt.close("all")
+
+    def _create_line_plot(self, data, labels=None):
+        plt.figure(figsize=(10, 6))
+        plt.plot(labels if labels is not None else range(len(data)), data)
+        plt.xlabel("X")
+        plt.ylabel("Y")
+        plt.title("Line Plot")
+        plt.grid(True, alpha=0.25)
+
+    def _create_bar_plot(self, data, labels=None):
+        plt.figure(figsize=(10, 6))
+        plt.bar(labels if labels is not None else range(len(data)), data)
+        plt.xlabel("X")
+        plt.ylabel("Y")
+        plt.title("Bar Chart")
+
+    def _save_plot(self):
+        buffer = BytesIO()
+        plt.savefig(buffer, format="png", bbox_inches="tight")
+        buffer.seek(0)
+        fd, filepath = tempfile.mkstemp(prefix="plot_", suffix=".png", dir=self.image_dir)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(buffer.read())
+        except Exception:
+            try:
+                os.unlink(filepath)
+            except OSError:
+                pass
             raise
-   def create_bar_plot(self, data, labels = None):
-         try:
-             plt.figure(figsize=(10, 6))
-             if labels:
-                plt.bar(labels, data)
-else:
-                plt.bar(range(len(data)), data)
-             plt.xlabel("X")
-             plt.ylabel("Y")
-             plt.title("Bar Chart")
-             filepath = self._save_plot()
-         except Exception as e:
-             logging.error(f"Ошибка при построении гистограммы: {e}")
-             raise
-   def _save_plot(self):
-      try:
-          buffer = BytesIO()
-          plt.savefig(buffer, format='png')
-          buffer.seek(0)
-          plot_data = base64.b64encode(buffer.read()).decode()
-          filepath = os.path.join(self.image_dir, f"plot_{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}.png")
-          with open(filepath, "wb") as f:
-                f.write(base64.b64decode(plot_data))
-          plt.close()
-          return filepath
-      except Exception as e:
-         logging.error(f"Ошибка сохранения графика: {e}")
-         raise
+        return filepath
