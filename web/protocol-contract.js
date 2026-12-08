@@ -27,15 +27,23 @@
     if (typeof device.label !== 'string' || !device.label.trim() || device.label.length > 80) throw new TypeError('Device label is invalid');
     return Object.freeze({ ...device });
   }
+  function canonicalBase64Url(value) {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value) || value.length % 4 === 1) return false;
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const remainder = value.length % 4;
+    if (remainder === 2 && (alphabet.indexOf(value[value.length - 1]) & 15) !== 0) return false;
+    if (remainder === 3 && (alphabet.indexOf(value[value.length - 1]) & 3) !== 0) return false;
+    return true;
+  }
   function validateEnvelope(envelope, context) {
     object(envelope, 'envelope'); object(context, 'context');
     if (!ID.test(envelope.id || '') || !ID.test(envelope.conversationId || '') || !ID.test(envelope.senderDeviceId || '')) throw new TypeError('Envelope identifiers are invalid');
     if (!ID.test(context.conversationId || '') || envelope.conversationId !== context.conversationId) throw new TypeError('Envelope conversation does not match authorized conversation context');
     if (envelope.senderDeviceId !== context.authenticatedDeviceId) throw new TypeError('Sender device does not match authenticated session');
-    if (!Array.isArray(context.memberDeviceIds) || new Set(context.memberDeviceIds).size !== context.memberDeviceIds.length || !context.memberDeviceIds.includes(envelope.senderDeviceId)) throw new TypeError('Sender device is not an active conversation member');
+    if (!Array.isArray(context.memberDeviceIds) || context.memberDeviceIds.some(id => !ID.test(id || '')) || new Set(context.memberDeviceIds).size !== context.memberDeviceIds.length || !context.memberDeviceIds.includes(envelope.senderDeviceId)) throw new TypeError('Sender device is not an active conversation member');
     if (typeof envelope.protocol !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(envelope.protocol)) throw new TypeError('Protocol identifier is invalid');
     if (!Number.isSafeInteger(envelope.protocolVersion) || envelope.protocolVersion < 1) throw new TypeError('Protocol version is invalid');
-    if (typeof envelope.ciphertext !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope.ciphertext) || envelope.ciphertext.length % 4 === 1) throw new TypeError('Ciphertext must be canonical unpadded base64url');
+    if (!canonicalBase64Url(envelope.ciphertext)) throw new TypeError('Ciphertext must be canonical unpadded base64url');
     const ciphertextBytes = Math.floor(envelope.ciphertext.length * 3 / 4);
     if (ciphertextBytes < 1 || ciphertextBytes > MAX_CIPHERTEXT_BYTES) throw new TypeError('Ciphertext exceeds transport limit');
     if (!validTimestamp(envelope.createdAt)) throw new TypeError('createdAt must be UTC RFC 3339');
