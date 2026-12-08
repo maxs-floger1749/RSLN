@@ -5,6 +5,9 @@ import unittest
 from unittest.mock import patch
 
 from utils.process_manager import ProcessManager
+from utils.file_manager import FileManager
+from utils.code_editor import CodeEditor
+from utils.code_runner import CodeRunner
 from pathlib import Path
 
 from utils.calculator import Calculator
@@ -71,6 +74,43 @@ class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("запущен", result)
             popen.assert_called_once()
             self.assertFalse(popen.call_args.kwargs["shell"])
+
+
+class WorkspaceBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_file_manager_blocks_paths_outside_workspace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory) / "workspace"
+            manager = FileManager(str(workspace))
+            outside = Path(directory) / "outside.txt"
+            outside.write_text("do not touch", encoding="utf-8")
+            self.assertIn("только", await manager.read_file(str(outside)))
+            self.assertIn("только", await manager.delete_file(str(outside)))
+            self.assertTrue(outside.exists())
+
+    async def test_file_manager_never_overwrites_existing_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = FileManager(str(Path(directory) / "workspace"))
+            created = await manager.create_file("notes.txt")
+            self.assertIn("создан", created)
+            target = Path(directory) / "workspace" / "notes.txt"
+            target.write_text("keep me", encoding="utf-8")
+            self.assertIn("уже существует", await manager.create_file("notes.txt"))
+            self.assertEqual(target.read_text(encoding="utf-8"), "keep me")
+
+    def test_code_editor_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            editor = CodeEditor(str(Path(directory) / "workspace"))
+            result = editor.create_code("../outside.py", "print('x')")
+            self.assertIn("только имя файла", result)
+            self.assertFalse((Path(directory) / "outside.py").exists())
+
+    def test_code_runner_rejects_outside_workspace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory) / "workspace"
+            runner = CodeRunner(str(workspace))
+            outside = Path(directory) / "outside.py"
+            outside.write_text("print('x')", encoding="utf-8")
+            self.assertIn("только", runner.run_code(str(outside)))
 
 
 if __name__ == "__main__":
