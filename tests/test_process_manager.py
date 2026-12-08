@@ -6,13 +6,13 @@ from unittest.mock import Mock, patch
 
 from utils.process_manager import ProcessManager
 
-
+        self.assertEqual(ProcessManager._executable_name(r'C:\Program Files\Python\PYTHON.EXE'), 'python.exe')
 class ProcessManagerTests(unittest.IsolatedAsyncioTestCase):
     async def test_executable_name_handles_windows_paths_and_case(self):
-        self.assertEqual(ProcessManager._executable_name(r'C:\\Program Files\\Python\\PYTHON.EXE'), 'python.exe')
+        command = r'"C:\Program Files\Python\python.exe" -c "print(quoted argument)"'
         self.assertEqual(ProcessManager._executable_name('/usr/bin/Python3'), 'python3')
 
-    async def test_windows_command_parser_preserves_backslashes_and_quotes(self):
+            [r'C:\Program Files\Python\python.exe', '-c', 'print(quoted argument)']
         command = r'"C:\\Program Files\\Python\\python.exe" -c "print(quoted argument)"'
         self.assertEqual(
             ProcessManager._split_command(command, windows=True),
