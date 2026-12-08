@@ -136,9 +136,7 @@ class Assistant:
         self.nlp = None
         if spacy is not None:
             try:
-                if spacy is None:
-          raise RuntimeError("spaCy не установлен; смена NLP-модели недоступна.")
-      self.nlp = spacy.load(self.language_utils.get_spacy_model())
+                self.nlp = spacy.load(self.language_utils.get_spacy_model())
             except (OSError, IOError) as error:
                 logging.warning("Модель spaCy не найдена; NLP-функции ограничены: %s", error)
         else:
@@ -394,8 +392,10 @@ class Assistant:
         self.calendar.calendar_file = f"config/profiles/{profile}/calendar_data.json" if profile != "default" else "config/calendar_data.json"
         self.database_manager.switch_profile(profile)
     def switch_language(self, language):
-      self.language_utils.set_language(language)
-      self.nlp = spacy.load(self.language_utils.get_spacy_model())
+        self.language_utils.set_language(language)
+        if spacy is None:
+            raise RuntimeError("spaCy не установлен; смена NLP-модели недоступна.")
+        self.nlp = spacy.load(self.language_utils.get_spacy_model())
 
     async def record_audio_text(self, language = None):
       if language is None:
