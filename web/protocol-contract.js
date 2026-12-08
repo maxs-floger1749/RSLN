@@ -23,8 +23,9 @@
     if (!Array.isArray(context.memberDeviceIds) || !context.memberDeviceIds.includes(envelope.senderDeviceId)) throw new TypeError('Sender device is not an active conversation member');
     if (typeof envelope.protocol !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(envelope.protocol)) throw new TypeError('Protocol identifier is invalid');
     if (!Number.isSafeInteger(envelope.protocolVersion) || envelope.protocolVersion < 1) throw new TypeError('Protocol version is invalid');
-    if (typeof envelope.ciphertext !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope.ciphertext)) throw new TypeError('Ciphertext must be base64url');
-    if (envelope.ciphertext.length > Math.ceil(MAX_CIPHERTEXT_BYTES * 4 / 3)) throw new TypeError('Ciphertext exceeds transport limit');
+    if (typeof envelope.ciphertext !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope.ciphertext) || envelope.ciphertext.length % 4 === 1) throw new TypeError('Ciphertext must be canonical unpadded base64url');
+    const ciphertextBytes = Math.floor(envelope.ciphertext.length * 3 / 4);
+    if (ciphertextBytes < 1 || ciphertextBytes > MAX_CIPHERTEXT_BYTES) throw new TypeError('Ciphertext exceeds transport limit');
     if (!validTimestamp(envelope.createdAt)) throw new TypeError('createdAt must be UTC RFC 3339');
     if (envelope.expiresAt !== null && !validTimestamp(envelope.expiresAt)) throw new TypeError('expiresAt must be null or UTC RFC 3339');
     return Object.freeze({ ...envelope });
