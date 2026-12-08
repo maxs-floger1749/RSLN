@@ -12,6 +12,7 @@ import json
 import re
 from data_models import UserSettings
 from utils.json_storage import write_json_atomic
+from utils.async_loop import AsyncLoopThread
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', filename='assistant.log')
 
@@ -23,7 +24,8 @@ class AssistantGUI:
         master.geometry("800x700")  # Увеличенный размер окна
         self.user_settings = self.load_settings()
         self.current_profile = self.user_settings.last_profile
-        self.facade = AssistantFacade(profile=self.current_profile, theme=self.user_settings.theme, language = self.user_settings.language)
+        self.facade = AssistantFacade(profile=self.current_profile, theme=self.user_settings.theme, language=self.user_settings.language)
+        self.async_loop = AsyncLoopThread()
         self.apply_theme()
         self.is_recording = False
 
@@ -180,7 +182,7 @@ class AssistantGUI:
 
     def record_audio(self):
         try:
-            filepath = asyncio.run(self.facade.record_audio_text())
+            filepath = self.async_loop.run(self.facade.record_audio_text())
             if self.is_recording and filepath:
                 self.master.after(0, self.run_command, f"воспроизвести аудио {filepath}")
         except Exception as e:
@@ -624,7 +626,7 @@ class AssistantGUI:
 
     def process_command(self, command):
         try:
-            response = asyncio.run(self.facade.handle_command(command))
+            response = self.async_loop.run(self.facade.handle_command(command))
             if response:
                 self.update_output(response)
         except Exception as e:
@@ -645,11 +647,18 @@ class AssistantGUI:
                logging.error(f"Ошибка при копировании в буфер обмена: {e}")
                self.update_output(f"Ошибка при копировании в буфер обмена: {e}")
 
+    def on_close(self):
+        self.is_recording = False
+        try:
+            self.async_loop.stop(timeout=3)
+        finally:
+            self.master.destroy()
+
 
 def main():
     root = tk.Tk()
     gui = AssistantGUI(root)
-    root.protocol("WM_DELETE_WINDOW", root.destroy)
+    root.protocol("WM_DELETE_WINDOW", gui.on_close)
     # Создаём меню
     menu_bar = tk.Menu(root)
     root.config(menu=menu_bar)
