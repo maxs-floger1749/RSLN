@@ -4,7 +4,7 @@ This document defines transport contracts only. It does **not** claim that the c
 
 ## Design constraints
 
-- The service transports opaque encrypted envelopes; it must not receive plaintext message bodies or private identity keys.
+- The service transports opaque encrypted envelopes; it must never receive plaintext message bodies or private identity keys.
 - Device identity and key lifecycle must be implemented with a reviewed E2EE library/protocol. This repository does not implement cryptographic primitives.
 - All identifiers are opaque, server-generated strings. Timestamps are UTC RFC 3339.
 - Every request is authenticated and bound to an account and device. Authorization is checked server-side for every conversation operation.
