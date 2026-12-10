@@ -34,7 +34,7 @@ function renderList(){
 function renderMessages(){
  messages.replaceChildren();const rows=state.chats[active]||[];
  if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Пока нет сообщений. Напишите первое сообщение.';messages.append(empty);}
- rows.forEach(m=>{const bubble=document.createElement('div');bubble.className='bubble'+(m.mine?' mine':'');bubble.append(document.createTextNode(safeText(m.text)));const time=document.createElement('span');time.className='time';time.textContent=m.at||'';bubble.append(time);messages.append(bubble);});
+ rows.forEach(m=>{const bubble=document.createElement('div');bubble.className='bubble'+(m.mine?' mine':'');const value=safeText(m.text);bubble.append(document.createTextNode(value));const time=document.createElement('span');time.className='time';time.textContent=m.at||'';bubble.append(time);messages.append(bubble);});
  messages.scrollTop=messages.scrollHeight;
 }
 function render(){head.textContent=active;renderList();renderMessages();}
