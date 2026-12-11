@@ -1,6 +1,7 @@
 import logging
 import re
 import asyncio
+import json
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -141,8 +142,6 @@ class GeolocationStrategy(CommandStrategy):
         if match:
            query = match.group(1).strip()
            location = match.group(2).strip()
-           response = self.assistant.api_handler.make_api_call(f"http://ip-api.com/json/{ip}")
-           response = await self.assistant.api_handler.make_api_call(f"https://nominatim.openstreetmap.org/search?q={query}&format=json&lat={lat}&lon={lon}&bounded=1&limit=3")
            response = self.assistant.geolocation_utils.search_nearby(query, location)
            self.assistant.speak(response)
            return response
@@ -327,8 +326,7 @@ class RunProcessStrategy(CommandStrategy):
       match = re.search(r'запустить процесс ([\w\s\d.,!?]+)', command, re.IGNORECASE)
       if match:
          process_name = match.group(1).strip()
-         response
-response = self.assistant.process_manager.run_process(process_name)
+         response = await self.assistant.process_manager.start_process(process_name)
          self.assistant.speak(response)
          return response
       return None
@@ -337,7 +335,7 @@ class StopProcessStrategy(CommandStrategy):
       match = re.search(r'завершить процесс ([\w\s\d.,!?]+)', command, re.IGNORECASE)
       if match:
          process_name = match.group(1).strip()
-         response = self.assistant.process_manager.stop_process(process_name)
+         response = await self.assistant.process_manager.terminate_process(process_name)
          self.assistant.speak(response)
          return response
       return None
@@ -461,9 +459,14 @@ class MathEvaluateStrategy(CommandStrategy):
            values = None
            if values_str:
                try:
-                  values = eval(values_str)
-               except:
-                    values = None
+                  values = json.loads(values_str)
+                  if not isinstance(values, dict) or not all(
+                      isinstance(key, str) and isinstance(value, (int, float)) and not isinstance(value, bool)
+                      for key, value in values.items()
+                  ):
+                      raise ValueError("Ожидается JSON-объект с числовыми значениями.")
+               except (json.JSONDecodeError, ValueError):
+                    return "Значения переменных нужно передавать JSON-объектом, например {\"x\": 2}."
            response = await self.assistant.math_solver.evaluate_expression(expression, values)
            self.assistant.speak(response)
            return response
@@ -528,29 +531,3 @@ class CommandStrategyManager:
            if key in command.lower():
                return self.strategies[key]
        return None
-62. observer.py
-
-import logging
-
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-
-class EventObserver:
-    def __init__(self):
-        self._subscribers = {}
-    def subscribe(self, event_type, callback):
-        if event_type not in self._subscribers:
-           self._subscribers[event_type] = []
-        self._subscribers[event_type].append(callback)
-    def unsubscribe(self, event_type, callback):
-        if event_type in self._subscribers:
-           try:
-             self._subscribers[event_type].remove(callback)
-           except ValueError:
-             logging.warning(f"Подписчик не найден: {callback}")
-    async def notify(self, event_type, event_data):
-        if event_type in self._subscribers:
-            for callback in self._subscribers[event_type]:
-               try:
-                  await callback(event_data)
-               except Exception as e:
-                  logging.error(f"Ошибка при вызове подписчика: {e}")
