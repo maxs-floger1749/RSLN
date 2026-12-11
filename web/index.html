@@ -11,7 +11,7 @@ const seed={
  'Избранное':[], 'Разработка':[]
 };
 let state;
-try{const raw=localStorage.getItem(KEY);state=raw?JSON.parse(raw):{version:1,chats:seed};if(!state||state.version!==1||!state.chats||typeof state.chats!=='object'||Array.isArray(state.chats))throw Error('bad state');}
+try{const raw=localStorage.getItem(KEY);state=raw?validateBackup(JSON.parse(raw)):{version:1,chats:seed};}
 catch(_){state={version:1,chats:seed};}
 let active=Object.keys(state.chats)[0]||'Избранное';
 const list=document.querySelector('.left'), messages=document.getElementById('messages'), composer=document.getElementById('composer'), input=document.getElementById('message'), search=document.getElementById('search');
