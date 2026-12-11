@@ -37,9 +37,6 @@ class WebClientContractTests(unittest.TestCase):
         for label in ("СООБЩЕНИЯ", "СООБЩЕСТВА", "Группы и каналы", "Медиа и звонки"):
             self.assertIn(label, source)
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_local_messages_can_be_edited_and_deleted(self):
         source = HTML.read_text(encoding="utf-8")
         self.assertIn("Изменить", source)
@@ -47,3 +44,6 @@ if __name__ == "__main__":
         self.assertIn("state.chats[active][index].text=clean", source)
         self.assertIn("state.chats[active].splice(index,1)", source)
         self.assertIn("m.edited===true", source)
+
+if __name__ == "__main__":
+    unittest.main()
