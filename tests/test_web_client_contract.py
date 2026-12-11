@@ -17,6 +17,14 @@ class WebClientContractTests(unittest.TestCase):
         self.assertIn("document.createTextNode(value)", source)
         self.assertNotIn("innerHTML", source)
 
+    def test_local_backup_restore_validates_content_before_replacing_history(self):
+        source = HTML.read_text(encoding="utf-8")
+        self.assertIn("function validateBackup(value)", source)
+        self.assertIn("file.size>5*1024*1024", source)
+        self.assertIn("typeof m.text!=='string'", source)
+        self.assertIn("if(!confirm('Заменить текущую локальную историю", source)
+        self.assertIn("state=imported", source)
+
     def test_social_and_messaging_surfaces_are_present(self):
         source = HTML.read_text(encoding="utf-8")
         for label in ("СООБЩЕНИЯ", "СООБЩЕСТВА", "Группы и каналы", "Медиа и звонки"):
