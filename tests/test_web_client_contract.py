@@ -25,6 +25,13 @@ class WebClientContractTests(unittest.TestCase):
         self.assertIn("if(!confirm('Заменить текущую локальную историю", source)
         self.assertIn("state=imported", source)
 
+    def test_saved_chat_history_is_validated_and_bounded(self):
+        source = HTML.read_text(encoding="utf-8")
+        self.assertIn("state=raw?validateBackup(JSON.parse(raw))", source)
+        self.assertIn("state.chats[active].length>10000", source)
+        self.assertIn("value.chats[name].length>10000", source)
+        self.assertIn("Object.keys(value.chats)", source)
+
     def test_social_and_messaging_surfaces_are_present(self):
         source = HTML.read_text(encoding="utf-8")
         for label in ("СООБЩЕНИЯ", "СООБЩЕСТВА", "Группы и каналы", "Медиа и звонки"):
