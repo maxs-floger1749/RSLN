@@ -17,6 +17,19 @@ let active=Object.keys(state.chats)[0]||'Избранное';
 const list=document.querySelector('.left'), messages=document.getElementById('messages'), composer=document.getElementById('composer'), input=document.getElementById('message'), search=document.getElementById('search');
 const head=document.getElementById('chatName');
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch(_){return false;}}
+function validateBackup(value){
+ if(!value||value.version!==1||!value.chats||typeof value.chats!=='object'||Array.isArray(value.chats))throw Error('Неподдерживаемый формат резервной копии.');
+ const names=Object.keys(value.chats);if(!names.length||names.length>200)throw Error('В копии должно быть от 1 до 200 чатов.');
+ const clean={version:1,chats:{}};
+ for(const name of names){
+  if(typeof name!=='string'||!name.trim()||name.length>48||!Array.isArray(value.chats[name])||value.chats[name].length>10000)throw Error('Некорректный чат в резервной копии.');
+  clean.chats[name]=value.chats[name].map(m=>{
+   if(!m||typeof m.text!=='string'||m.text.length>4000||typeof m.mine!=='boolean'||typeof m.at!=='string'||m.at.length>40)throw Error('Некорректное сообщение в резервной копии.');
+   return {id:typeof m.id==='string'&&m.id.length<=100?m.id:String(Date.now()),text:m.text,mine:m.mine,at:m.at};
+  });
+ }
+ return clean;
+}
 function safeText(value){return String(value??'').slice(0,4000);}
 function stamp(value){return new Date(value).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});}
 function renderList(){
@@ -43,8 +56,10 @@ search.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCa
 const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:10px 0';
 function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='background:#183c3d;color:#e8fffb;border:1px solid #326c69;border-radius:7px;padding:7px 9px;cursor:pointer';b.addEventListener('click',fn);actions.append(b);}
 action('＋ Новый чат',()=>{const name=prompt('Название нового чата или группы:');if(!name)return;const clean=name.trim().slice(0,48);if(!clean)return;if(state.chats[clean]){active=clean;}else{state.chats[clean]=[];active=clean;save();}render();});
-action('Экспорт истории',()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),...state},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='rsln-local-history.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+action('Импорт истории',()=>document.getElementById('rslnImport').click());\naction('Экспорт истории',()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),...state},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='rsln-local-history.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 action('Очистить чат',()=>{if(!confirm('Удалить всю локальную историю чата «'+active+'»?'))return;state.chats[active]=[];save();render();});
+const importInput=document.createElement('input');importInput.type='file';importInput.id='rslnImport';importInput.accept='application/json,.json';importInput.hidden=true;list.append(importInput);
+importInput.addEventListener('change',async()=>{const file=importInput.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('Файл превышает лимит 5 МиБ.');const imported=validateBackup(JSON.parse(await file.text()));if(!confirm('Заменить текущую локальную историю данными из файла?'))return;const previous=state;state=imported;if(!save()){state=previous;throw Error('Не удалось сохранить импорт: недостаточно места в хранилище.');}active=Object.keys(state.chats)[0];render();alert('История импортирована. Напоминание: это локальная копия, не синхронизация и не E2EE.');}catch(error){alert(error.message||'Не удалось импортировать историю.');}finally{importInput.value='';}});
 list.insertBefore(actions,list.querySelector('.label'));
 const warning=document.createElement('div');warning.className='info';warning.textContent='Локальный режим: история хранится только в этом браузере. Это НЕ E2EE и НЕ синхронизация между устройствами. Не вводите реальные пароли, ключи или чувствительные данные.';document.querySelector('.right').prepend(warning);
 render();
